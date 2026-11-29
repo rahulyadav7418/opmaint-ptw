@@ -2,7 +2,15 @@
 
 A full-stack Permit-to-Work (PTW) module for a Computerized Maintenance Management System (CMMS).
 
-The application manages high-risk industrial work permits through role-based approvals, backend-enforced lifecycle transitions, safety checks, audit history, work logs and automatic permit expiry.
+The application manages high-risk industrial work permits through role-based approvals, backend-enforced lifecycle transitions, safety checks, audit history, work logs, notifications and automatic permit expiry.
+
+**Live Application:** https://opmaint-ptw-orcin.vercel.app/
+
+**Backend API:** https://opmaint-ptw-mdox.onrender.com
+
+**GitHub Repository:** https://github.com/rahulyadav7418/opmaint-ptw
+
+---
 
 ## Tech Stack
 
@@ -15,8 +23,13 @@ The application manages high-risk industrial work permits through role-based app
 | Database | MongoDB, Mongoose |
 | Authentication | JWT, bcrypt |
 | Testing | Node.js built-in test runner |
+| Frontend Hosting | Vercel |
+| Backend Hosting | Render |
+| Database Hosting | MongoDB Atlas |
 
 **Technology choice:** The assignment identifies React/TypeScript, Node/TypeScript and PostgreSQL as closest to OPmaint's internal stack. This implementation uses JavaScript and MongoDB to leverage the developer's existing MERN experience. This is a deliberate technology trade-off.
+
+---
 
 ## Features
 
@@ -33,11 +46,19 @@ Each permit uses a shared MongoDB Permit model with common fields and a type-spe
 
 ### 2. Dashboard
 
+The dashboard provides an overview of permit activity across the selected plant.
+
+Features include:
+
 - Total permits and open permits.
 - Closed and awaiting-approval counts.
 - Active permits and expiring-soon indicators.
+- Opening and closing permit overview.
 - Plant-based filtering.
+- Recent permit information.
 - Permit register with status, type, area and search filters.
+
+The selected plant is persisted in browser local storage so that the dashboard can retain the user's plant selection after refreshing the application.
 
 ### 3. Role-Based Access Control
 
@@ -163,10 +184,12 @@ The application provides conflict-warning information for overlapping Hot Work a
 
 Conflict detection currently provides warnings rather than automatically blocking submission.
 
+---
+
 ## Project Structure
 
 ```text
-opmaint-ptw-final/
+opmaint-ptw/
 │
 ├── client/
 │   ├── src/
@@ -194,7 +217,11 @@ opmaint-ptw-final/
 │   │   ├── tests/
 │   │   │   └── rules.test.js
 │   │   ├── index.js
-│   │   └── seed.js
+│   │   ├── seed.js
+│   │   ├── seed-demo-assets.js
+│   │   ├── seed-demo-permits.js
+│   │   ├── seed-demo-plants.js
+│   │   └── seed-demo-users.js
 │   ├── .env.example
 │   └── package.json
 │
@@ -204,24 +231,28 @@ opmaint-ptw-final/
 └── README-INTERVIEW-NOTES.md
 ```
 
+`README-INTERVIEW-NOTES.md` is a local development reference and is excluded from the public repository.
+
+---
+
 ## Requirements
 
 - Node.js 20 or later recommended.
 - MongoDB 6 or later.
 - npm.
 
+---
+
 ## Local Setup
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd opmaint-ptw-final
+git clone https://github.com/rahulyadav7418/opmaint-ptw.git
+cd opmaint-ptw
 ```
 
-Replace `YOUR_GITHUB_REPOSITORY_URL` with the actual repository URL.
-
-### 2. Configure the backend
+### 2. Configure the Backend
 
 ```bash
 cd server
@@ -261,7 +292,7 @@ Health check:
 http://localhost:8080/api/health
 ```
 
-### 3. Configure the frontend
+### 3. Configure the Frontend
 
 Open a second terminal:
 
@@ -294,7 +325,9 @@ Open:
 http://localhost:5173
 ```
 
-### Important Database Safety Warning
+---
+
+## Important Database Safety Warning
 
 The `server/src/seed.js` script deletes existing records from application collections before inserting demo data.
 
@@ -304,9 +337,11 @@ Only use the seed script against a fresh, disposable database after reviewing it
 
 The application can also be configured with an existing database and users without running the seed script.
 
+---
+
 ## Demo Accounts
 
-The following accounts are provided by the demo seed configuration.
+The following accounts are defined by the demo seed configuration.
 
 **Demo password:** `Opmaint@2026`
 
@@ -319,7 +354,11 @@ The following accounts are provided by the demo seed configuration.
 
 The demo seed assigns all six sample areas to the Area Owner account to simplify workflow demonstrations.
 
-These credentials are for local evaluation only. Do not use them in production.
+These credentials are intended for local evaluation. Their availability on the hosted application depends on whether the corresponding users have been created in the deployed database.
+
+Do not use these credentials in production.
+
+---
 
 ## API Overview
 
@@ -362,6 +401,8 @@ Authorization: Bearer <token>
 | POST | `/api/permits/:id/action` | Perform lifecycle action |
 | POST | `/api/permits/:id/work-logs` | Add work log |
 
+---
+
 ## Data Model
 
 The application uses MongoDB and Mongoose.
@@ -380,6 +421,8 @@ Main collections:
 All permit categories share the same Permit model. Type-specific fields are stored in `typeDetails` and validated on the server.
 
 This avoids maintaining separate permit collections for each category.
+
+---
 
 ## Tests
 
@@ -400,6 +443,8 @@ The current automated tests cover:
 
 Comprehensive API integration testing across every route and role boundary remains a future improvement.
 
+---
+
 ## Important Design Decisions
 
 - Area Owner approval must happen before Safety Officer approval.
@@ -411,6 +456,9 @@ Comprehensive API integration testing across every route and role boundary remai
 - Expiry is handled by a backend worker.
 - Dates are stored as UTC dates and displayed in the browser's local timezone.
 - JWT is stored in browser localStorage in this demo implementation.
+- The selected plant is persisted in browser localStorage.
+
+---
 
 ## Known Limitations and Future Improvements
 
@@ -423,25 +471,35 @@ Comprehensive API integration testing across every route and role boundary remai
 - Add persistent server-side notifications and push notifications.
 - File uploads, offline synchronization, WebSockets and multi-tenancy are not implemented because they are outside the assignment scope.
 
+---
+
 ## AI Usage Disclosure
 
 AI assistance was used during development to help scaffold components, review assignment requirements, draft validation logic, prepare documentation and troubleshoot implementation issues.
 
 The developer is responsible for reviewing, testing and understanding the implementation and its architectural decisions.
 
+---
+
 ## Deployment
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for deployment guidance.
+The application is deployed using:
 
-The application can be deployed using:
+| Component | Service |
+|---|---|
+| Frontend | Vercel |
+| Backend | Render |
+| Database | MongoDB Atlas |
 
-- MongoDB Atlas for database hosting.
-- Render or Railway for backend hosting.
-- Vercel or Netlify for frontend hosting.
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for deployment configuration and verification steps.
 
-Configure environment variables securely and create production users through the Admin interface.
+**Live Application:** https://opmaint-ptw-orcin.vercel.app/
 
-**Never run the seed script against a production database**, because it deletes existing records.
+**Backend Health Check:** https://opmaint-ptw-mdox.onrender.com/api/health
+
+**GitHub Repository:** https://github.com/rahulyadav7418/opmaint-ptw
+
+Never run the destructive seed script against a production database.
 
 ---
 
@@ -451,4 +509,6 @@ Configure environment variables securely and create production users through the
 
 B.Tech — Computer Science and Engineering (Artificial Intelligence)
 
-GitHub: `rahulyadav7418`
+GitHub: https://github.com/rahulyadav7418
+
+LinkedIn: https://www.linkedin.com/in/rahul-yadav-87b2933b/

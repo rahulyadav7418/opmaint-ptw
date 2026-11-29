@@ -70,6 +70,7 @@ function App() {
   const [meta, setMeta] = useState({ plants: [], areas: [], equipment: [] });
   const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(false);
+  const [loginLoading, setLoginLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [query, setQuery] = useState("");
@@ -105,41 +106,90 @@ function App() {
     if (!res.ok) throw new Error(data.error || "Something went wrong");
     return data;
   };
+
   const refresh = async () => {
     if (!token) return false;
+
     setLoading(true);
+
     try {
+      // STEP 1: Load plants before requesting permits
+      const m = await call("/meta");
+      setMeta(m);
+
+      // STEP 2: Resolve the correct plant
+      const savedPlantId = localStorage.getItem("ptw_plant");
+
+      const savedPlantExists = m.plants?.some(
+        (p) => String(p._id) === String(savedPlantId),
+      );
+
+      const chennaiPlant = m.plants?.find((p) =>
+        p.name?.toLowerCase().includes("chennai"),
+      );
+
+      const firstPlant = m.plants?.[0];
+
+      const plantId = savedPlantExists
+        ? String(savedPlantId)
+        : chennaiPlant
+          ? String(chennaiPlant._id)
+          : firstPlant
+            ? String(firstPlant._id)
+            : "";
+
+      // STEP 3: Save and update selected plant
+      if (plantId) {
+        localStorage.setItem("ptw_plant", plantId);
+
+        if (plantId !== selectedPlantId) {
+          setSelectedPlantId(plantId);
+        }
+      }
+
+      // STEP 4: Build filters only after plant is resolved
       const params = new URLSearchParams();
+
       Object.entries(filter).forEach(([k, v]) => {
-        if (v !== "" && v !== false && v !== null && v !== undefined)
+        if (v !== "" && v !== false && v !== null && v !== undefined) {
           params.set(
             k === "minePending" ? "minePending" : k,
             v === true ? "true" : String(v),
           );
+        }
       });
-      if (query.trim()) params.set("search", query.trim());
-      if (selectedPlantId) params.set("plantId", selectedPlantId);
-      const [p, statsData, m] = await Promise.all([
+
+      if (query.trim()) {
+        params.set("search", query.trim());
+      }
+
+      if (plantId) {
+        params.set("plantId", plantId);
+      }
+
+      // STEP 5: Fetch plant-specific permits and stats
+      const [p, statsData] = await Promise.all([
         call(`/permits?${params.toString()}`),
-        call(
-          `/permits/stats/summary${selectedPlantId ? `?plantId=${selectedPlantId}` : ""}`,
-        ),
-        call("/meta"),
+        call(`/permits/stats/summary${plantId ? `?plantId=${plantId}` : ""}`),
       ]);
+
       setPermits(p);
       setStats(statsData);
-      setMeta(m);
-      if (!selectedPlantId && m.plants?.length)
-        setSelectedPlantId(String(m.plants[0]._id));
+
+      // STEP 6: Refresh currently opened permit
       if (selected?.id) {
         try {
           const latest = await call(`/permits/${selected.id}`);
           setSelected(latest);
         } catch (detailError) {
-          if (detailError.message === "Permit not found") setSelected(null);
-          else throw detailError;
+          if (detailError.message === "Permit not found") {
+            setSelected(null);
+          } else {
+            throw detailError;
+          }
         }
       }
+
       return true;
     } catch (e) {
       setError(e.message);
@@ -148,8 +198,11 @@ function App() {
       setLoading(false);
     }
   };
+
   useEffect(() => {
-    if (token) refresh();
+    if (token) {
+      refresh();
+    }
   }, [token, filter, query, selectedPlantId]);
   useEffect(() => {
     let cancelled = false;
@@ -193,7 +246,14 @@ function App() {
   }, [success, error]);
   const login = async (e) => {
     e.preventDefault();
+
+    if (loginLoading) return;
+
+    setLoginLoading(true);
+    setError("");
+
     const fd = new FormData(e.currentTarget);
+
     try {
       const d = await call("/auth/login", {
         method: "POST",
@@ -202,8 +262,10 @@ function App() {
           password: fd.get("password"),
         }),
       });
+
       localStorage.setItem("ptw_token", d.token);
       localStorage.setItem("ptw_user", JSON.stringify(d.user));
+
       setPage("dashboard");
       setSelected(null);
       setShowCreate(false);
@@ -225,6 +287,8 @@ function App() {
       setSuccess("");
     } catch (e) {
       setError(e.message);
+    } finally {
+      setLoginLoading(false);
     }
   };
   const logout = () => {
@@ -302,7 +366,8 @@ function App() {
       new Date(p.plannedEnd) - Date.now() < 7200000 &&
       new Date(p.plannedEnd) > Date.now(),
   ).length;
-  if (!token) return <Login onSubmit={login} error={error} />;
+  if (!token)
+    return <Login onSubmit={login} error={error} loading={loginLoading} />;
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? "open" : ""}`}>
@@ -818,7 +883,7 @@ function notificationsFor(permits, user) {
   }
   return items.sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 15);
 }
-function Login({ onSubmit, error }) {
+function Login({ onSubmit, error, loading }) {
   return (
     <div className="login-page">
       <div className="login-visual">
@@ -898,8 +963,9 @@ function Login({ onSubmit, error }) {
               required
             />
           </label>
-          <button className="primary full">
-            Sign in <ChevronRight size={17} />
+          <button className="primary full" type="submit" disabled={loading}>
+            {loading ? "Signing in..." : "Sign in"}
+            {!loading && <ChevronRight size={17} />}
           </button>
           <div className="demo-note">
             <ShieldCheck size={16} />
